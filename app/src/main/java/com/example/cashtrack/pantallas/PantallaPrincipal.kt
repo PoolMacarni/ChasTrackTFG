@@ -1,64 +1,287 @@
 package com.example.cashtrack.pantallas
 
+import android.content.Context
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.cashtrack.CategorySummary
+import com.example.cashtrack.RetrofitClient
+import kotlinx.coroutines.launch
+
+// --- PALETA DE COLORES GLOBAL DEFINIDA PARA LA PANTALLA ---
+
+private val BrandTertiary = Color(0xFF006A61)
 
 @Composable
 fun PantallaPrincipal(
-    token: String, // Añadimos el parámetro del token
+    token: String,
     onLogOutClick: () -> Unit
 ) {
-    Scaffold(
-        topBar = {
-            @OptIn(ExperimentalMaterial3Api::class)
-            TopAppBar(
-                title = { Text("Mi App") },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    titleContentColor = MaterialTheme.colorScheme.primary,
-                )
-            )
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    val sharedPref = remember { context.getSharedPreferences("CashTrackPrefs", Context.MODE_PRIVATE) }
+    val userId = sharedPref.getString("user_id", "") ?: ""
+
+    // Estados de la API
+    var balanceTotal by remember { mutableStateOf(0.0) }
+    var totalIngresos by remember { mutableStateOf(0.0) }
+    var totalGastos by remember { mutableStateOf(0.0) }
+    var gastosPorCategoria by remember { mutableStateOf<List<CategorySummary>>(emptyList()) }
+    var ingresosPorCategoria by remember { mutableStateOf<List<CategorySummary>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+
+    var selectedTab by remember { mutableStateOf(0) }
+
+    LaunchedEffect(Unit) {
+        if (userId.isNotEmpty()) {
+            try {
+                val response = RetrofitClient.apiService.getDashboard(userId)
+                if (response.isSuccessful) {
+                    val dashboardData = response.body()
+                    if (dashboardData != null) {
+                        balanceTotal = dashboardData.balance_total
+                        totalIngresos = dashboardData.total_ingresos
+                        totalGastos = dashboardData.total_gastos
+                        gastosPorCategoria = dashboardData.gastos_por_categoria
+                        ingresosPorCategoria = dashboardData.ingresos_por_categoria
+                    }
+                }
+            } catch (e: Exception) {
+                // Error de red
+            } finally {
+                isLoading = false
+            }
         }
+    }
+
+    Scaffold(
+        containerColor = BrandBackground,
+        bottomBar = { BottomNavigationBar() }
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+                .padding(horizontal = 24.dp)
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(
-                text = "¡Login Correcto!",
-                style = MaterialTheme.typography.headlineMedium,
-                color = Color(0xFF388E3C)
+            // --- Header ---
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(modifier = Modifier.size(40.dp).clip(CircleShape).background(BrandBorder), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Person, contentDescription = "Perfil", tint = BrandSecondaryText)
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text("CashTrack", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = BrandPrimaryText)
+                }
+                IconButton(onClick = { }) {
+                    Icon(Icons.Default.Notifications, contentDescription = "Notificaciones", tint = BrandSecondaryText)
+                }
+            }
+
+            if (isLoading) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = BrandPrimaryContainer)
+                }
+                return@Column
+            }
+
+            // --- SECCIÓN: BALANCE TOTAL ---
+            Card(
+                modifier = Modifier.fillMaxWidth().border(1.dp, BrandBorder, RoundedCornerShape(24.dp)),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = BrandSurface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            ) {
+                Column(modifier = Modifier.padding(24.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Balance Total", fontSize = 14.sp, color = BrandSecondaryText)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "$${String.format("%.2f", balanceTotal)}",
+                        fontSize = 40.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = BrandOnSurface,
+                        letterSpacing = (-1).sp
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // --- SECCIÓN: GASTOS E INGRESOS (Gráficos Reales) ---
+            Card(
+                modifier = Modifier.fillMaxWidth().border(1.dp, BrandBorder, RoundedCornerShape(24.dp)),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = BrandSurface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            ) {
+                Column(modifier = Modifier.padding(24.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+                        TabItem("Gastos", selectedTab == 0, Modifier.weight(1f)) { selectedTab = 0 }
+                        TabItem("Ingresos", selectedTab == 1, Modifier.weight(1f)) { selectedTab = 1 }
+                    }
+
+                    if (selectedTab == 0) {
+                        DonutContent(
+                            title = "Total Gastos",
+                            total = totalGastos,
+                            data = gastosPorCategoria,
+                            btnColor = BrandPrimaryContainer,
+                            btnText = "Añadir Nuevo Gasto"
+                        )
+                    } else {
+                        DonutContent(
+                            title = "Total Ingresos",
+                            total = totalIngresos,
+                            data = ingresosPorCategoria,
+                            btnColor = BrandTertiary,
+                            btnText = "Añadir Nuevo Ingreso"
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(100.dp))
+        }
+    }
+}
+
+@Composable
+fun DonutContent(title: String, total: Double, data: List<CategorySummary>, btnColor: Color, btnText: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = "$title: $${String.format("%.2f", total)}",
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+            color = BrandOnSurface,
+            modifier = Modifier.padding(bottom = 16.dp)
+        )
+
+        // El gráfico que ahora es REAL
+        RealDonutChart(data = data)
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        Button(
+            onClick = { },
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = btnColor)
+        ) {
+            Icon(Icons.Default.Add, null, tint = Color.White)
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(btnText, color = Color.White, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+fun RealDonutChart(data: List<CategorySummary>) {
+    val totalSum = data.sumOf { it.total }.toFloat()
+
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(160.dp)) {
+        Canvas(modifier = Modifier.size(140.dp)) {
+            // 1. Dibujar fondo gris (siempre presente como base)
+            drawArc(
+                color = BrandBorder,
+                startAngle = 0f,
+                sweepAngle = 360f,
+                useCenter = false,
+                style = Stroke(width = 30f, cap = StrokeCap.Round)
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Text(
-                text = "Tu token es:",
-                style = MaterialTheme.typography.titleMedium
-            )
-
-            // Mostramos el token recibido
-            Text(
-                text = token,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.secondary,
-                modifier = Modifier.padding(8.dp)
-            )
-
-            Spacer(modifier = Modifier.height(48.dp))
-
-            OutlinedButton(onClick = onLogOutClick) {
-                Text("Cerrar Sesión")
+            // 2. Dibujar segmentos de colores proporcionales
+            if (totalSum > 0) {
+                var currentAngle = -90f // Empezamos arriba (12 en punto)
+                data.forEach { item ->
+                    val sweepAngle = (item.total.toFloat() / totalSum) * 360f
+                    if (sweepAngle > 0) {
+                        drawArc(
+                            color = item.color.hexToComposeColor(),
+                            startAngle = currentAngle,
+                            sweepAngle = sweepAngle,
+                            useCenter = false,
+                            style = Stroke(width = 30f, cap = StrokeCap.Round)
+                        )
+                        currentAngle += sweepAngle
+                    }
+                }
             }
         }
+    }
+}
+
+// Extensión para convertir "#RRGGBB" a Color de Compose
+fun String.hexToComposeColor(): Color {
+    return try {
+        Color(android.graphics.Color.parseColor(this))
+    } catch (e: Exception) {
+        Color.Gray // Color por defecto si el hex está mal
+    }
+}
+
+@Composable
+fun TabItem(text: String, isSelected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Column(modifier = modifier.clickable { onClick() }, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = text,
+            fontSize = 16.sp,
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+            color = if (isSelected) BrandPrimaryText else BrandSecondaryText,
+            modifier = Modifier.padding(bottom = 8.dp)
+        )
+        Box(modifier = Modifier.fillMaxWidth().height(2.dp).background(if (isSelected) BrandPrimaryText else BrandBorder))
+    }
+}
+
+@Composable
+fun BottomNavigationBar() {
+    Box(modifier = Modifier.fillMaxWidth().height(90.dp), contentAlignment = Alignment.BottomCenter) {
+        Surface(modifier = Modifier.fillMaxWidth().height(70.dp).shadow(20.dp, RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)), color = BrandSurface, shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)) {
+            Row(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                BottomNavItem(Icons.Default.Home, "Home", true)
+                BottomNavItem(Icons.Default.Star, "Premium", false)
+                Spacer(Modifier.width(60.dp))
+                BottomNavItem(Icons.Default.Person, "Profile", false)
+                BottomNavItem(Icons.Default.Settings, "Settings", false)
+            }
+        }
+        Box(modifier = Modifier.offset(y = (-30).dp).size(60.dp).shadow(12.dp, CircleShape).clip(CircleShape).background(BrandPrimaryContainer).clickable { }, contentAlignment = Alignment.Center) {
+            Icon(Icons.Default.Add, null, tint = Color.White, modifier = Modifier.size(32.dp))
+        }
+    }
+}
+
+@Composable
+fun BottomNavItem(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, isSelected: Boolean) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { }) {
+        Icon(icon, null, tint = if (isSelected) BrandPrimaryText else BrandSecondaryText, modifier = Modifier.size(26.dp))
+        Text(text, fontSize = 10.sp, color = if (isSelected) BrandPrimaryText else BrandSecondaryText)
     }
 }

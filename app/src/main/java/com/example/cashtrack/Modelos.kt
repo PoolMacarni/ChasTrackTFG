@@ -4,7 +4,7 @@ data class LoginResponse(
     val access_token: String,
     val token_type: String,
     val user_id: String? = null,
-    val needs_onboarding: Boolean = false // Campo para saber si es nuevo o no tiene ajustes
+    val needs_onboarding: Boolean = false
 )
 
 data class LoginRequest(
@@ -31,7 +31,7 @@ data class SettingsOnboardingRequest(
     val balance_inicial: Double,
     val limite_gasto_mensual: Double,
     val objetivo_ahorro: Double,
-    val fecha_objetivo: String, // Formato ISO 8601: 2026-12-31T23:59:59Z
+    val fecha_objetivo: String,
     val gastos_mensuales_fijos: Double,
     val ingresos_mensuales_fijos: Double
 )
@@ -57,11 +57,22 @@ data class TransactionResponse(
     val id: String
 )
 
+data class CategorySummary(
+    val nombre: String,
+    val color: String, // Hexadecimal ej: "#FF0000"
+    val total: Double
+)
+
+
+
+// ACTUALIZA TU DASHBOARDRESPONSE EXISTENTE PARA QUE QUEDE ASÍ:
 data class DashboardResponse(
     val balance_total: Double,
     val total_ingresos: Double,
     val total_gastos: Double,
-    val movimientos_count: Int
+    val movimientos_count: Int,
+    val gastos_por_categoria: List<CategorySummary> = emptyList(), // Nuevo
+    val ingresos_por_categoria: List<CategorySummary> = emptyList() // Nuevo
 )
 
 data class Category(
@@ -78,7 +89,7 @@ data class SettingsResponse(
     val moneda: String,
     val limite_gasto_mensual: Double,
     val objetivo_ahorro: Double,
-    val fecha_objetivo: String?, // Ponemos "?" por si la fecha viene vacía (null)
+    val fecha_objetivo: String?,
     val premium: Boolean,
     val gastos_mensuales_fijos: Double,
     val ingresos_mensuales_fijos: Double,
