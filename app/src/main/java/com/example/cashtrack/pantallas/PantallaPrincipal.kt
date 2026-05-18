@@ -22,21 +22,28 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.cashtrack.CategorySummary
 import com.example.cashtrack.RetrofitClient
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.*
 
-// --- PALETA DE COLORES GLOBAL DEFINIDA PARA LA PANTALLA ---
 
 private val BrandTertiary = Color(0xFF006A61)
 
 @Composable
 fun PantallaPrincipal(
     token: String,
-    onLogOutClick: () -> Unit
+    onLogOutClick: () -> Unit,
+    onNavigateToAnadirGasto: () -> Unit,
+    onNavigateToAnadirIngreso: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -50,8 +57,12 @@ fun PantallaPrincipal(
     var totalGastos by remember { mutableStateOf(0.0) }
     var gastosPorCategoria by remember { mutableStateOf<List<CategorySummary>>(emptyList()) }
     var ingresosPorCategoria by remember { mutableStateOf<List<CategorySummary>>(emptyList()) }
-    var isLoading by remember { mutableStateOf(true) }
 
+    // Nuevos Estados para la meta del Onboarding
+    var objetivoAhorro by remember { mutableStateOf(0.0) }
+    var fechaObjetivoString by remember { mutableStateOf<String?>(null) }
+
+    var isLoading by remember { mutableStateOf(true) }
     var selectedTab by remember { mutableStateOf(0) }
 
     LaunchedEffect(Unit) {
@@ -66,6 +77,9 @@ fun PantallaPrincipal(
                         totalGastos = dashboardData.total_gastos
                         gastosPorCategoria = dashboardData.gastos_por_categoria
                         ingresosPorCategoria = dashboardData.ingresos_por_categoria
+                        // Seteamos las metas
+                        objetivoAhorro = dashboardData.objetivo_ahorro
+                        fechaObjetivoString = dashboardData.fecha_objetivo
                     }
                 }
             } catch (e: Exception) {
@@ -120,7 +134,10 @@ fun PantallaPrincipal(
                 colors = CardDefaults.cardColors(containerColor = BrandSurface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
-                Column(modifier = Modifier.padding(24.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    modifier = Modifier.padding(24.dp).fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
                     Text("Balance Total", fontSize = 14.sp, color = BrandSecondaryText)
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
@@ -130,6 +147,43 @@ fun PantallaPrincipal(
                         color = BrandOnSurface,
                         letterSpacing = (-1).sp
                     )
+
+                    // --- TEXTO DINÁMICO DE META FINANCIERA CORREGIDO ---
+                    if (objetivoAhorro > 0) {
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        val dineroRestante = objetivoAhorro - balanceTotal
+                        val diasRestantes = calcularDiasRestantes(fechaObjetivoString)
+
+                        if (dineroRestante <= 0) {
+                            Text(
+                                text = "¡Felicidades! Has superado tu objetivo de $${String.format("%.2f", objetivoAhorro)}",
+                                fontSize = 13.sp,
+                                color = BrandTertiary,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center
+                            )
+                        } else {
+                            val fraseMeta = buildAnnotatedString {
+                                append("Quedan ")
+                                withStyle(style = SpanStyle(fontWeight = FontWeight.Bold)) {
+                                    append("$diasRestantes días")
+                                }
+                                append(" para llegar a tu objetivo y necesitas ")
+                                withStyle(style = SpanStyle(fontWeight = FontWeight.Bold)) {
+                                    append("$${String.format("%.2f", dineroRestante)}")
+                                }
+                                append(" más para lograrlo")
+                            }
+
+                            Text(
+                                text = fraseMeta,
+                                fontSize = 13.sp,
+                                color = BrandSecondaryText.copy(alpha = 0.7f),
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
                 }
             }
 
@@ -154,7 +208,8 @@ fun PantallaPrincipal(
                             total = totalGastos,
                             data = gastosPorCategoria,
                             btnColor = BrandPrimaryContainer,
-                            btnText = "Añadir Nuevo Gasto"
+                            btnText = "Añadir Nuevo Gasto",
+                            onAnadirClick = onNavigateToAnadirGasto
                         )
                     } else {
                         DonutContent(
@@ -162,7 +217,8 @@ fun PantallaPrincipal(
                             total = totalIngresos,
                             data = ingresosPorCategoria,
                             btnColor = BrandTertiary,
-                            btnText = "Añadir Nuevo Ingreso"
+                            btnText = "Añadir Nuevo Ingreso",
+                            onAnadirClick = onNavigateToAnadirIngreso
                         )
                     }
                 }
@@ -172,8 +228,34 @@ fun PantallaPrincipal(
     }
 }
 
+// LÓGICA AUXILIAR: Cálculo matemático del tiempo restante mediante Epoch Millis
+fun calcularDiasRestantes(fechaIso: String?): Long {
+    if (fechaIso.isNullOrEmpty()) return 0
+    return try {
+        val format = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.getDefault())
+        val fechaMeta = format.parse(fechaIso)
+        val hoy = Date()
+
+        if (fechaMeta != null && fechaMeta.after(hoy)) {
+            val diferenciaMillis = fechaMeta.time - hoy.time
+            diferenciaMillis / (1000 * 60 * 60 * 24)
+        } else {
+            0
+        }
+    } catch (e: Exception) {
+        0
+    }
+}
+
 @Composable
-fun DonutContent(title: String, total: Double, data: List<CategorySummary>, btnColor: Color, btnText: String) {
+fun DonutContent(
+    title: String,
+    total: Double,
+    data: List<CategorySummary>,
+    btnColor: Color,
+    btnText: String,
+    onAnadirClick: () -> Unit
+) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
         Text(
             text = "$title: $${String.format("%.2f", total)}",
@@ -183,13 +265,52 @@ fun DonutContent(title: String, total: Double, data: List<CategorySummary>, btnC
             modifier = Modifier.padding(bottom = 16.dp)
         )
 
-        // El gráfico que ahora es REAL
         RealDonutChart(data = data)
+
+        // --- ADAPTADO: DESGLOSE DE CATEGORÍAS BAJO EL GRÁFICO CIRCULAR ---
+        if (data.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(20.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                data.forEach { item ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        // Círculo de color identificador de la categoría
+                        Box(
+                            modifier = Modifier
+                                .size(10.dp)
+                                .clip(CircleShape)
+                                .background(item.color.hexToComposeColor())
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+
+                        // Formato de texto: "nombre: cuantia€"
+                        Text(
+                            text = buildAnnotatedString {
+                                append(item.nombre.lowercase())
+                                append(": ")
+                                withStyle(style = SpanStyle(fontWeight = FontWeight.Bold)) {
+                                    append("${String.format("%.2f", item.total)}€")
+                                }
+                            },
+                            fontSize = 14.sp,
+                            color = BrandOnSurface
+                        )
+                    }
+                }
+            }
+        }
 
         Spacer(modifier = Modifier.height(24.dp))
 
         Button(
-            onClick = { },
+            onClick = onAnadirClick,
             modifier = Modifier.fillMaxWidth().height(48.dp),
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(containerColor = btnColor)
@@ -207,7 +328,6 @@ fun RealDonutChart(data: List<CategorySummary>) {
 
     Box(contentAlignment = Alignment.Center, modifier = Modifier.size(160.dp)) {
         Canvas(modifier = Modifier.size(140.dp)) {
-            // 1. Dibujar fondo gris (siempre presente como base)
             drawArc(
                 color = BrandBorder,
                 startAngle = 0f,
@@ -216,9 +336,8 @@ fun RealDonutChart(data: List<CategorySummary>) {
                 style = Stroke(width = 30f, cap = StrokeCap.Round)
             )
 
-            // 2. Dibujar segmentos de colores proporcionales
             if (totalSum > 0) {
-                var currentAngle = -90f // Empezamos arriba (12 en punto)
+                var currentAngle = -90f
                 data.forEach { item ->
                     val sweepAngle = (item.total.toFloat() / totalSum) * 360f
                     if (sweepAngle > 0) {
@@ -237,12 +356,11 @@ fun RealDonutChart(data: List<CategorySummary>) {
     }
 }
 
-// Extensión para convertir "#RRGGBB" a Color de Compose
 fun String.hexToComposeColor(): Color {
     return try {
         Color(android.graphics.Color.parseColor(this))
     } catch (e: Exception) {
-        Color.Gray // Color por defecto si el hex está mal
+        Color.Gray
     }
 }
 

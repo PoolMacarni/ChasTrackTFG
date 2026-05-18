@@ -32,7 +32,7 @@ import java.text.SimpleDateFormat
 import java.util.*
 
 
-private val BrandInputBackground = Color(0xFFF3F3F3)
+val BrandInputBackground = Color(0xFFF3F3F3)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

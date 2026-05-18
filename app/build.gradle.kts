@@ -50,7 +50,8 @@ dependencies {
     implementation(libs.androidx.compose.foundation)
     implementation(libs.play.services.wallet)
     implementation(libs.androidx.ui)
-    implementation(libs.androidx.foundation) // Convierte JSON a objetos Kotlin
+    implementation(libs.androidx.foundation)
+    implementation(libs.androidx.compose.ui.text) // Convierte JSON a objetos Kotlin
 
     // Navigation Component: Para moverte entre pantallas
     val nav_version = "2.7.7"

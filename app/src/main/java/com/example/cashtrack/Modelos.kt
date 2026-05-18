@@ -71,8 +71,10 @@ data class DashboardResponse(
     val total_ingresos: Double,
     val total_gastos: Double,
     val movimientos_count: Int,
-    val gastos_por_categoria: List<CategorySummary> = emptyList(), // Nuevo
-    val ingresos_por_categoria: List<CategorySummary> = emptyList() // Nuevo
+    val gastos_por_categoria: List<CategorySummary>,
+    val ingresos_por_categoria: List<CategorySummary>,
+    val objetivo_ahorro: Double,       // Nuevo
+    val fecha_objetivo: String?        // Nuevo (Llega como String formateado ISO)
 )
 
 data class Category(
