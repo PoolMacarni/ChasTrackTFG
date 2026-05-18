@@ -35,6 +35,7 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
 
+// Colores del sistema de diseño corporativo
 
 private val BrandTertiary = Color(0xFF006A61)
 
@@ -43,7 +44,9 @@ fun PantallaPrincipal(
     token: String,
     onLogOutClick: () -> Unit,
     onNavigateToAnadirGasto: () -> Unit,
-    onNavigateToAnadirIngreso: () -> Unit
+    onNavigateToAnadirIngreso: () -> Unit,
+    onNavigateToPerfil: () -> Unit,
+    onNavigateToConfig: () -> Unit // <-- ADAPTADO
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -58,7 +61,6 @@ fun PantallaPrincipal(
     var gastosPorCategoria by remember { mutableStateOf<List<CategorySummary>>(emptyList()) }
     var ingresosPorCategoria by remember { mutableStateOf<List<CategorySummary>>(emptyList()) }
 
-    // Nuevos Estados para la meta del Onboarding
     var objetivoAhorro by remember { mutableStateOf(0.0) }
     var fechaObjetivoString by remember { mutableStateOf<String?>(null) }
 
@@ -77,7 +79,6 @@ fun PantallaPrincipal(
                         totalGastos = dashboardData.total_gastos
                         gastosPorCategoria = dashboardData.gastos_por_categoria
                         ingresosPorCategoria = dashboardData.ingresos_por_categoria
-                        // Seteamos las metas
                         objetivoAhorro = dashboardData.objetivo_ahorro
                         fechaObjetivoString = dashboardData.fecha_objetivo
                     }
@@ -92,7 +93,15 @@ fun PantallaPrincipal(
 
     Scaffold(
         containerColor = BrandBackground,
-        bottomBar = { BottomNavigationBar() }
+        bottomBar = {
+            BottomNavigationBar(
+                onProfileClick = onNavigateToPerfil,
+                onConfigClick = onNavigateToConfig, // <-- ADAPTADO
+                onAddClick = {
+                    if (selectedTab == 0) onNavigateToAnadirGasto() else onNavigateToAnadirIngreso()
+                }
+            )
+        }
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -109,7 +118,7 @@ fun PantallaPrincipal(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(modifier = Modifier.size(40.dp).clip(CircleShape).background(BrandBorder), contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.size(40.dp).clip(CircleShape).background(BrandBorder).clickable { onNavigateToPerfil() }, contentAlignment = Alignment.Center) {
                         Icon(Icons.Default.Person, contentDescription = "Perfil", tint = BrandSecondaryText)
                     }
                     Spacer(modifier = Modifier.width(12.dp))
@@ -148,10 +157,8 @@ fun PantallaPrincipal(
                         letterSpacing = (-1).sp
                     )
 
-                    // --- TEXTO DINÁMICO DE META FINANCIERA CORREGIDO ---
                     if (objetivoAhorro > 0) {
                         Spacer(modifier = Modifier.height(12.dp))
-
                         val dineroRestante = objetivoAhorro - balanceTotal
                         val diasRestantes = calcularDiasRestantes(fechaObjetivoString)
 
@@ -175,13 +182,7 @@ fun PantallaPrincipal(
                                 }
                                 append(" más para lograrlo")
                             }
-
-                            Text(
-                                text = fraseMeta,
-                                fontSize = 13.sp,
-                                color = BrandSecondaryText.copy(alpha = 0.7f),
-                                textAlign = TextAlign.Center
-                            )
+                            Text(text = fraseMeta, fontSize = 13.sp, color = BrandSecondaryText.copy(alpha = 0.7f), textAlign = TextAlign.Center)
                         }
                     }
                 }
@@ -189,7 +190,7 @@ fun PantallaPrincipal(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // --- SECCIÓN: GASTOS E INGRESOS (Gráficos Reales) ---
+            // --- SECCIÓN: GASTOS E INGRESOS ---
             Card(
                 modifier = Modifier.fillMaxWidth().border(1.dp, BrandBorder, RoundedCornerShape(24.dp)),
                 shape = RoundedCornerShape(24.dp),
@@ -228,23 +229,17 @@ fun PantallaPrincipal(
     }
 }
 
-// LÓGICA AUXILIAR: Cálculo matemático del tiempo restante mediante Epoch Millis
 fun calcularDiasRestantes(fechaIso: String?): Long {
     if (fechaIso.isNullOrEmpty()) return 0
     return try {
         val format = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.getDefault())
         val fechaMeta = format.parse(fechaIso)
         val hoy = Date()
-
         if (fechaMeta != null && fechaMeta.after(hoy)) {
             val diferenciaMillis = fechaMeta.time - hoy.time
             diferenciaMillis / (1000 * 60 * 60 * 24)
-        } else {
-            0
-        }
-    } catch (e: Exception) {
-        0
-    }
+        } else { 0 }
+    } catch (e: Exception) { 0 }
 }
 
 @Composable
@@ -267,54 +262,27 @@ fun DonutContent(
 
         RealDonutChart(data = data)
 
-        // --- ADAPTADO: DESGLOSE DE CATEGORÍAS BAJO EL GRÁFICO CIRCULAR ---
         if (data.isNotEmpty()) {
             Spacer(modifier = Modifier.height(20.dp))
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 data.forEach { item ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        // Círculo de color identificador de la categoría
-                        Box(
-                            modifier = Modifier
-                                .size(10.dp)
-                                .clip(CircleShape)
-                                .background(item.color.hexToComposeColor())
-                        )
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(item.color.hexToComposeColor()))
                         Spacer(modifier = Modifier.width(8.dp))
-
-                        // Formato de texto: "nombre: cuantia€"
                         Text(
                             text = buildAnnotatedString {
                                 append(item.nombre.lowercase())
                                 append(": ")
-                                withStyle(style = SpanStyle(fontWeight = FontWeight.Bold)) {
-                                    append("${String.format("%.2f", item.total)}€")
-                                }
+                                withStyle(style = SpanStyle(fontWeight = FontWeight.Bold)) { append("${String.format("%.2f", item.total)}€") }
                             },
-                            fontSize = 14.sp,
-                            color = BrandOnSurface
+                            fontSize = 14.sp, color = BrandOnSurface
                         )
                     }
                 }
             }
         }
-
         Spacer(modifier = Modifier.height(24.dp))
-
-        Button(
-            onClick = onAnadirClick,
-            modifier = Modifier.fillMaxWidth().height(48.dp),
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = btnColor)
-        ) {
+        Button(onClick = onAnadirClick, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = btnColor)) {
             Icon(Icons.Default.Add, null, tint = Color.White)
             Spacer(modifier = Modifier.width(8.dp))
             Text(btnText, color = Color.White, fontWeight = FontWeight.Bold)
@@ -325,29 +293,15 @@ fun DonutContent(
 @Composable
 fun RealDonutChart(data: List<CategorySummary>) {
     val totalSum = data.sumOf { it.total }.toFloat()
-
     Box(contentAlignment = Alignment.Center, modifier = Modifier.size(160.dp)) {
         Canvas(modifier = Modifier.size(140.dp)) {
-            drawArc(
-                color = BrandBorder,
-                startAngle = 0f,
-                sweepAngle = 360f,
-                useCenter = false,
-                style = Stroke(width = 30f, cap = StrokeCap.Round)
-            )
-
+            drawArc(color = BrandBorder, startAngle = 0f, sweepAngle = 360f, useCenter = false, style = Stroke(width = 30f, cap = StrokeCap.Round))
             if (totalSum > 0) {
                 var currentAngle = -90f
                 data.forEach { item ->
                     val sweepAngle = (item.total.toFloat() / totalSum) * 360f
                     if (sweepAngle > 0) {
-                        drawArc(
-                            color = item.color.hexToComposeColor(),
-                            startAngle = currentAngle,
-                            sweepAngle = sweepAngle,
-                            useCenter = false,
-                            style = Stroke(width = 30f, cap = StrokeCap.Round)
-                        )
+                        drawArc(color = item.color.hexToComposeColor(), startAngle = currentAngle, sweepAngle = sweepAngle, useCenter = false, style = Stroke(width = 30f, cap = StrokeCap.Round))
                         currentAngle += sweepAngle
                     }
                 }
@@ -357,48 +311,48 @@ fun RealDonutChart(data: List<CategorySummary>) {
 }
 
 fun String.hexToComposeColor(): Color {
-    return try {
-        Color(android.graphics.Color.parseColor(this))
-    } catch (e: Exception) {
-        Color.Gray
-    }
+    return try { Color(android.graphics.Color.parseColor(this)) } catch (e: Exception) { Color.Gray }
 }
 
 @Composable
 fun TabItem(text: String, isSelected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Column(modifier = modifier.clickable { onClick() }, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = text,
-            fontSize = 16.sp,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-            color = if (isSelected) BrandPrimaryText else BrandSecondaryText,
-            modifier = Modifier.padding(bottom = 8.dp)
-        )
+        Text(text = text, fontSize = 16.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium, color = if (isSelected) BrandPrimaryText else BrandSecondaryText, modifier = Modifier.padding(bottom = 8.dp))
         Box(modifier = Modifier.fillMaxWidth().height(2.dp).background(if (isSelected) BrandPrimaryText else BrandBorder))
     }
 }
 
+// --- BARRA INFERIOR MODIFICADA ---
 @Composable
-fun BottomNavigationBar() {
+fun BottomNavigationBar(
+    onProfileClick: () -> Unit,
+    onConfigClick: () -> Unit, // <-- ADAPTADO
+    onAddClick: () -> Unit
+) {
     Box(modifier = Modifier.fillMaxWidth().height(90.dp), contentAlignment = Alignment.BottomCenter) {
         Surface(modifier = Modifier.fillMaxWidth().height(70.dp).shadow(20.dp, RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)), color = BrandSurface, shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)) {
             Row(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                BottomNavItem(Icons.Default.Home, "Home", true)
-                BottomNavItem(Icons.Default.Star, "Premium", false)
+                BottomNavItem(Icons.Default.Home, "Home", true) { }
+                BottomNavItem(Icons.Default.Star, "Premium", false) { }
                 Spacer(Modifier.width(60.dp))
-                BottomNavItem(Icons.Default.Person, "Profile", false)
-                BottomNavItem(Icons.Default.Settings, "Settings", false)
+                BottomNavItem(Icons.Default.Person, "Profile", false, onClick = onProfileClick)
+                BottomNavItem(Icons.Default.Settings, "Settings", false, onClick = onConfigClick) // <-- ADAPTADO
             }
         }
-        Box(modifier = Modifier.offset(y = (-30).dp).size(60.dp).shadow(12.dp, CircleShape).clip(CircleShape).background(BrandPrimaryContainer).clickable { }, contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.offset(y = (-30).dp).size(60.dp).shadow(12.dp, CircleShape).clip(CircleShape).background(BrandPrimaryContainer).clickable { onAddClick() }, contentAlignment = Alignment.Center) {
             Icon(Icons.Default.Add, null, tint = Color.White, modifier = Modifier.size(32.dp))
         }
     }
 }
 
 @Composable
-fun BottomNavItem(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, isSelected: Boolean) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { }) {
+fun BottomNavItem(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    text: String,
+    isSelected: Boolean,
+    onClick: () -> Unit = {}
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { onClick() }) {
         Icon(icon, null, tint = if (isSelected) BrandPrimaryText else BrandSecondaryText, modifier = Modifier.size(26.dp))
         Text(text, fontSize = 10.sp, color = if (isSelected) BrandPrimaryText else BrandSecondaryText)
     }

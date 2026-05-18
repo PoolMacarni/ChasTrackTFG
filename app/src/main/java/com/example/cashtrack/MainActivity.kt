@@ -1,13 +1,11 @@
 package com.example.cashtrack
 
 import android.os.Bundle
-import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.example.cashtrack.pantallas.LoginScreen
 import com.example.cashtrack.pantallas.OnboardingScreen
@@ -15,9 +13,11 @@ import com.example.cashtrack.pantallas.PantallaGastos
 import com.example.cashtrack.pantallas.PantallaIngresos
 import com.example.cashtrack.pantallas.PantallaPrincipal
 import com.example.cashtrack.pantallas.RegisterScreen
+import com.example.cashtrack.pantallas.PantallaPerfil
+import com.example.cashtrack.pantallas.PantallaConfig // Asegúrate de importar la pantalla de configuración
 
 enum class Destino {
-    LOGIN, REGISTRO, ONBOARDING, PRINCIPAL, AÑADIR_GASTO, AÑADIR_INGRESO
+    LOGIN, REGISTRO, ONBOARDING, PRINCIPAL, AÑADIR_GASTO, AÑADIR_INGRESO, PERFIL, CONFIGURACION // <-- ADAPTADO
 }
 
 class MainActivity : ComponentActivity() {
@@ -58,20 +58,31 @@ fun CashTrackApp() {
                         userToken = null
                         pantallaActual = Destino.LOGIN
                     },
-                    // 2. Pasamos las acciones para navegar a las pantallas correspondientes
                     onNavigateToAnadirGasto = { pantallaActual = Destino.AÑADIR_GASTO },
-                    onNavigateToAnadirIngreso = { pantallaActual = Destino.AÑADIR_INGRESO }
+                    onNavigateToAnadirIngreso = { pantallaActual = Destino.AÑADIR_INGRESO },
+                    onNavigateToPerfil = { pantallaActual = Destino.PERFIL },
+                    onNavigateToConfig = { pantallaActual = Destino.CONFIGURACION } // <-- ADAPTADO
                 )
             }
             Destino.AÑADIR_GASTO -> {
-                // TODO: Crea o pega aquí tu componente de pantalla para registrar un gasto
                 PantallaGastos(onBack = { pantallaActual = Destino.PRINCIPAL })
             }
             Destino.AÑADIR_INGRESO -> {
-                // TODO: Crea o pega aquí tu componente de pantalla para registrar un ingreso
                 PantallaIngresos(onBack = { pantallaActual = Destino.PRINCIPAL })
+            }
+            Destino.PERFIL -> {
+                PantallaPerfil(
+                    onLogOutClick = {
+                        userToken = null
+                        pantallaActual = Destino.LOGIN
+                    }
+                )
+            }
+            Destino.CONFIGURACION -> { // <-- ADAPTADO
+                PantallaConfig(
+                    onNavigateToHome = { pantallaActual = Destino.PRINCIPAL }
+                )
             }
         }
     }
 }
-
