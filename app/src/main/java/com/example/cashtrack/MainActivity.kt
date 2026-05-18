@@ -14,10 +14,11 @@ import com.example.cashtrack.pantallas.PantallaIngresos
 import com.example.cashtrack.pantallas.PantallaPrincipal
 import com.example.cashtrack.pantallas.RegisterScreen
 import com.example.cashtrack.pantallas.PantallaPerfil
-import com.example.cashtrack.pantallas.PantallaConfig // Asegúrate de importar la pantalla de configuración
+import com.example.cashtrack.pantallas.PantallaConfig
+import com.example.cashtrack.pantallas.PantallaPremium // <-- Asegúrate de importar la pantalla Premium
 
 enum class Destino {
-    LOGIN, REGISTRO, ONBOARDING, PRINCIPAL, AÑADIR_GASTO, AÑADIR_INGRESO, PERFIL, CONFIGURACION // <-- ADAPTADO
+    LOGIN, REGISTRO, ONBOARDING, PRINCIPAL, AÑADIR_GASTO, AÑADIR_INGRESO, PERFIL, CONFIGURACION, PREMIUM // <-- ADAPTADO
 }
 
 class MainActivity : ComponentActivity() {
@@ -61,7 +62,8 @@ fun CashTrackApp() {
                     onNavigateToAnadirGasto = { pantallaActual = Destino.AÑADIR_GASTO },
                     onNavigateToAnadirIngreso = { pantallaActual = Destino.AÑADIR_INGRESO },
                     onNavigateToPerfil = { pantallaActual = Destino.PERFIL },
-                    onNavigateToConfig = { pantallaActual = Destino.CONFIGURACION } // <-- ADAPTADO
+                    onNavigateToConfig = { pantallaActual = Destino.CONFIGURACION },
+                    onNavigateToPremium = { pantallaActual = Destino.PREMIUM } // <-- ADAPTADO
                 )
             }
             Destino.AÑADIR_GASTO -> {
@@ -78,9 +80,17 @@ fun CashTrackApp() {
                     }
                 )
             }
-            Destino.CONFIGURACION -> { // <-- ADAPTADO
+            Destino.CONFIGURACION -> {
                 PantallaConfig(
                     onNavigateToHome = { pantallaActual = Destino.PRINCIPAL }
+                )
+            }
+            Destino.PREMIUM -> { // <-- ADAPTADO
+                PantallaPremium(
+                    onNavigateToHome = { pantallaActual = Destino.PRINCIPAL },
+                    onNavigateToPerfil = { pantallaActual = Destino.PERFIL },
+                    onNavigateToConfig = { pantallaActual = Destino.CONFIGURACION },
+                    onNavigateToAnadirGasto = { pantallaActual = Destino.AÑADIR_GASTO }
                 )
             }
         }

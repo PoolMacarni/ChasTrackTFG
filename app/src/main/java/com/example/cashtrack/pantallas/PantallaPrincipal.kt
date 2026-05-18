@@ -35,7 +35,6 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
 
-// Colores del sistema de diseño corporativo
 
 private val BrandTertiary = Color(0xFF006A61)
 
@@ -46,7 +45,8 @@ fun PantallaPrincipal(
     onNavigateToAnadirGasto: () -> Unit,
     onNavigateToAnadirIngreso: () -> Unit,
     onNavigateToPerfil: () -> Unit,
-    onNavigateToConfig: () -> Unit // <-- ADAPTADO
+    onNavigateToConfig: () -> Unit,
+    onNavigateToPremium: () -> Unit // <-- ADAPTADO
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -96,7 +96,8 @@ fun PantallaPrincipal(
         bottomBar = {
             BottomNavigationBar(
                 onProfileClick = onNavigateToPerfil,
-                onConfigClick = onNavigateToConfig, // <-- ADAPTADO
+                onConfigClick = onNavigateToConfig,
+                onPremiumClick = onNavigateToPremium, // <-- ADAPTADO
                 onAddClick = {
                     if (selectedTab == 0) onNavigateToAnadirGasto() else onNavigateToAnadirIngreso()
                 }
@@ -106,7 +107,6 @@ fun PantallaPrincipal(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
                 .padding(horizontal = 24.dp)
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -224,7 +224,7 @@ fun PantallaPrincipal(
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(100.dp))
+            Spacer(modifier = Modifier.height(innerPadding.calculateBottomPadding() + 40.dp))
         }
     }
 }
@@ -322,21 +322,21 @@ fun TabItem(text: String, isSelected: Boolean, modifier: Modifier, onClick: () -
     }
 }
 
-// --- BARRA INFERIOR MODIFICADA ---
 @Composable
 fun BottomNavigationBar(
     onProfileClick: () -> Unit,
-    onConfigClick: () -> Unit, // <-- ADAPTADO
+    onConfigClick: () -> Unit,
+    onPremiumClick: () -> Unit, // <-- ADAPTADO
     onAddClick: () -> Unit
 ) {
     Box(modifier = Modifier.fillMaxWidth().height(90.dp), contentAlignment = Alignment.BottomCenter) {
         Surface(modifier = Modifier.fillMaxWidth().height(70.dp).shadow(20.dp, RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)), color = BrandSurface, shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)) {
             Row(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 BottomNavItem(Icons.Default.Home, "Home", true) { }
-                BottomNavItem(Icons.Default.Star, "Premium", false) { }
+                BottomNavItem(Icons.Default.Star, "Premium", false, onClick = onPremiumClick) // <-- ADAPTADO
                 Spacer(Modifier.width(60.dp))
                 BottomNavItem(Icons.Default.Person, "Profile", false, onClick = onProfileClick)
-                BottomNavItem(Icons.Default.Settings, "Settings", false, onClick = onConfigClick) // <-- ADAPTADO
+                BottomNavItem(Icons.Default.Settings, "Settings", false, onClick = onConfigClick)
             }
         }
         Box(modifier = Modifier.offset(y = (-30).dp).size(60.dp).shadow(12.dp, CircleShape).clip(CircleShape).background(BrandPrimaryContainer).clickable { onAddClick() }, contentAlignment = Alignment.Center) {
