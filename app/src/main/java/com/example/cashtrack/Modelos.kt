@@ -74,8 +74,9 @@ data class DashboardResponse(
     val gastos_por_categoria: List<CategorySummary>,
     val ingresos_por_categoria: List<CategorySummary>,
     val objetivo_ahorro: Double,       // Nuevo
-    val fecha_objetivo: String?        // Nuevo (Llega como String formateado ISO)
-)
+    val fecha_objetivo: String?,    // Nuevo (Llega como String formateado ISO)
+    val ahorro_mensual: List<AhorroMensual>
+    )
 
 data class Category(
     val id: String,
@@ -83,6 +84,11 @@ data class Category(
     val icono: String,
     val color: String,
     val tipo: String
+)
+
+data class AhorroMensual(
+    val mes: String,
+    val ahorro: Double
 )
 
 data class SettingsResponse(

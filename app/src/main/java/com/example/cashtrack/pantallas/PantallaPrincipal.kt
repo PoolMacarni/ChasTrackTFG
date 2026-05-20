@@ -17,8 +17,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
@@ -29,15 +32,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.cashtrack.AhorroMensual
 import com.example.cashtrack.CategorySummary
 import com.example.cashtrack.RetrofitClient
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
 
+// --- COLORES CORPORATIVOS ---
 
 private val BrandTertiary = Color(0xFF006A61)
 
+@OptIn(ExperimentalMaterial3Api::class) // Necesario para usar los FilterChips
 @Composable
 fun PantallaPrincipal(
     token: String,
@@ -47,7 +53,7 @@ fun PantallaPrincipal(
     onNavigateToPerfil: () -> Unit,
     onNavigateToConfig: () -> Unit,
     onNavigateToPremium: () -> Unit,
-    onNavigateToChatbot: () -> Unit // <-- AÑADIDO: Parámetro para navegar a la IA
+    onNavigateToChatbot: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -61,6 +67,7 @@ fun PantallaPrincipal(
     var totalGastos by remember { mutableStateOf(0.0) }
     var gastosPorCategoria by remember { mutableStateOf<List<CategorySummary>>(emptyList()) }
     var ingresosPorCategoria by remember { mutableStateOf<List<CategorySummary>>(emptyList()) }
+    var ahorroMensual by remember { mutableStateOf<List<AhorroMensual>>(emptyList()) }
 
     var objetivoAhorro by remember { mutableStateOf(0.0) }
     var fechaObjetivoString by remember { mutableStateOf<String?>(null) }
@@ -68,13 +75,20 @@ fun PantallaPrincipal(
     var isLoading by remember { mutableStateOf(true) }
     var selectedTab by remember { mutableStateOf(0) }
 
-    LaunchedEffect(Unit) {
+    // --- ESTADO DEL FILTRO GLOBAL ---
+    var filtroSeleccionado by remember { mutableStateOf("total") }
+
+    // --- RECARGA AUTOMÁTICA AL CAMBIAR EL FILTRO ---
+    LaunchedEffect(userId, filtroSeleccionado) {
         if (userId.isNotEmpty()) {
+            isLoading = true
             try {
-                val response = RetrofitClient.apiService.getDashboard(userId)
+                // AQUÍ PASAMOS EL FILTRO A LA API
+                val response = RetrofitClient.apiService.getDashboard(userId, filtroSeleccionado)
                 if (response.isSuccessful) {
                     val dashboardData = response.body()
                     if (dashboardData != null) {
+                        ahorroMensual = dashboardData.ahorro_mensual
                         balanceTotal = dashboardData.balance_total
                         totalIngresos = dashboardData.total_ingresos
                         totalGastos = dashboardData.total_gastos
@@ -108,6 +122,7 @@ fun PantallaPrincipal(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .padding(innerPadding) // Asegura que no se superponga con el BottomBar
                 .padding(horizontal = 24.dp)
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -126,20 +141,46 @@ fun PantallaPrincipal(
                     Text("CashTrack", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = BrandPrimaryText)
                 }
 
-                // --- AÑADIDO: BOTÓN DEL CHATBOT DE GEMINI ---
                 IconButton(onClick = onNavigateToChatbot) {
                     Icon(Icons.Default.AutoAwesome, contentDescription = "Asistente AI", tint = BrandPrimaryText)
                 }
             }
 
+            // --- FILTRO GLOBAL ---
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChip(
+                    selected = filtroSeleccionado == "total",
+                    onClick = { filtroSeleccionado = "total" },
+                    label = { Text("Total", fontSize = 12.sp) },
+                    modifier = Modifier.weight(1f)
+                )
+                FilterChip(
+                    selected = filtroSeleccionado == "mes_actual",
+                    onClick = { filtroSeleccionado = "mes_actual" },
+                    label = { Text("Este mes", fontSize = 12.sp) },
+                    modifier = Modifier.weight(1f)
+                )
+                FilterChip(
+                    selected = filtroSeleccionado == "mes_anterior",
+                    onClick = { filtroSeleccionado = "mes_anterior" },
+                    label = { Text("Mes anterior", fontSize = 12.sp) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
             if (isLoading) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Box(modifier = Modifier.height(200.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = BrandPrimaryContainer)
                 }
                 return@Column
             }
 
-            // --- SECCIÓN: BALANCE TOTAL ---
+            // --- SECCIÓN: BALANCE (DINÁMICO SEGÚN FILTRO) ---
             Card(
                 modifier = Modifier.fillMaxWidth().border(1.dp, BrandBorder, RoundedCornerShape(24.dp)),
                 shape = RoundedCornerShape(24.dp),
@@ -150,17 +191,24 @@ fun PantallaPrincipal(
                     modifier = Modifier.padding(24.dp).fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text("Balance Total", fontSize = 14.sp, color = BrandSecondaryText)
+                    val tituloBalance = when(filtroSeleccionado) {
+                        "mes_actual" -> "Ahorro de Este Mes"
+                        "mes_anterior" -> "Ahorro del Mes Anterior"
+                        else -> "Balance Total"
+                    }
+
+                    Text(tituloBalance, fontSize = 14.sp, color = BrandSecondaryText)
                     Spacer(modifier = Modifier.height(8.dp))
+
                     Text(
                         text = "$${String.format("%.2f", balanceTotal)}",
                         fontSize = 40.sp,
                         fontWeight = FontWeight.Bold,
-                        color = BrandOnSurface,
+                        color = if (filtroSeleccionado != "total" && balanceTotal < 0) BrandPrimaryContainer else BrandOnSurface,
                         letterSpacing = (-1).sp
                     )
 
-                    if (objetivoAhorro > 0) {
+                    if (objetivoAhorro > 0 && filtroSeleccionado == "total") {
                         Spacer(modifier = Modifier.height(12.dp))
                         val dineroRestante = objetivoAhorro - balanceTotal
                         val diasRestantes = calcularDiasRestantes(fechaObjetivoString)
@@ -193,7 +241,12 @@ fun PantallaPrincipal(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // --- SECCIÓN: GASTOS E INGRESOS ---
+            // --- SECCIÓN: GRÁFICO DE AHORRO (SIEMPRE MUESTRA HISTÓRICO) ---
+            GraficoAhorroMensual(data = ahorroMensual, objetivo = objetivoAhorro)
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // --- SECCIÓN: GASTOS E INGRESOS (DONUTS FILTRADOS) ---
             Card(
                 modifier = Modifier.fillMaxWidth().border(1.dp, BrandBorder, RoundedCornerShape(24.dp)),
                 shape = RoundedCornerShape(24.dp),
@@ -227,7 +280,8 @@ fun PantallaPrincipal(
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(innerPadding.calculateBottomPadding() + 40.dp))
+
+            Spacer(modifier = Modifier.height(40.dp))
         }
     }
 }
@@ -358,5 +412,90 @@ fun BottomNavItem(
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { onClick() }) {
         Icon(icon, null, tint = if (isSelected) BrandPrimaryText else BrandSecondaryText, modifier = Modifier.size(26.dp))
         Text(text, fontSize = 10.sp, color = if (isSelected) BrandPrimaryText else BrandSecondaryText)
+    }
+}
+
+@Composable
+fun GraficoAhorroMensual(data: List<AhorroMensual>, objetivo: Double) {
+    if (data.isEmpty()) return
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, BrandBorder, RoundedCornerShape(24.dp)),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = BrandSurface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Column(modifier = Modifier.padding(24.dp).fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Evolución del Ahorro", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = BrandOnSurface)
+                if (objetivo > 0) {
+                    Text("Objetivo: ${objetivo.toInt()}€", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = BrandTertiary)
+                }
+            }
+
+            Spacer(modifier = Modifier.height(32.dp))
+
+            val maxData = data.maxOfOrNull { it.ahorro } ?: 0.0
+            val maxY = maxOf(objetivo, maxData, 1.0)
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(160.dp)
+                    .drawBehind {
+                        if (objetivo > 0) {
+                            val yObjetivo = size.height - (size.height * (objetivo / maxY).toFloat())
+                            drawLine(
+                                color = BrandTertiary.copy(alpha = 0.5f),
+                                start = Offset(0f, yObjetivo),
+                                end = Offset(size.width, yObjetivo),
+                                strokeWidth = 4f,
+                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(15f, 15f), 0f)
+                            )
+                        }
+                    },
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.Bottom
+            ) {
+                data.forEach { item ->
+                    val heightFraction = (item.ahorro / maxY).toFloat().coerceIn(0f, 1f)
+
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Bottom,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        if (item.ahorro > 0) {
+                            Text(
+                                text = "${item.ahorro.toInt()}€",
+                                fontSize = 10.sp,
+                                color = if (item.ahorro >= objetivo && objetivo > 0) BrandTertiary else BrandOnSurface,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(bottom = 4.dp)
+                            )
+                        } else {
+                            Text("0€", fontSize = 10.sp, color = BrandSecondaryText.copy(alpha = 0.5f), modifier = Modifier.padding(bottom = 4.dp))
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(0.6f)
+                                .fillMaxHeight(heightFraction)
+                                .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
+                                .background(if (item.ahorro >= objetivo && objetivo > 0) BrandTertiary else BrandPrimaryContainer.copy(alpha = 0.7f))
+                        )
+
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(text = item.mes, fontSize = 12.sp, color = BrandSecondaryText, fontWeight = FontWeight.Medium)
+                    }
+                }
+            }
+        }
     }
 }

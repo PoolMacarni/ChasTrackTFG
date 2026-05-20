@@ -55,7 +55,7 @@ fun PantallaChatbot(onBack: () -> Unit) {
 
     // Estados de la UI
     var mensajes by remember {
-        mutableStateOf(listOf(MensajeChat("¡Hola! Soy tu asistente de CashTrack 🤖. ¿En qué te puedo ayudar hoy con tus finanzas?", false)))
+        mutableStateOf(listOf(MensajeChat("¡Hola! Soy tu asistente de CashTrack. ¿En qué te puedo ayudar hoy con tus finanzas?", false)))
     }
     var inputText by remember { mutableStateOf("") }
     var isTyping by remember { mutableStateOf(false) }

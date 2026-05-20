@@ -36,7 +36,8 @@ interface ApiService {
     // --- DASHBOARD ---
     @GET("/dashboard/{user_id}")
     suspend fun getDashboard(
-        @Path("user_id") userId: String
+        @Path("user_id") userId: String,
+        @Query("filtro") filtro: String
     ): Response<DashboardResponse>
 
     @GET("/settings/{user_id}")
@@ -44,6 +45,11 @@ interface ApiService {
 
     @POST("/settings/premium")
     suspend fun updatePremiumStatus(@Body request: PremiumRequest): Response<Map<String, String>>
+
+    @GET("settings/{user_id}")
+    suspend fun getUserSettings(
+        @Path("user_id") userId: String
+    ): Response<SettingsResponse>
 }
 
 
