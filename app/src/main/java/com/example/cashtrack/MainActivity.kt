@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import com.example.cashtrack.pantallas.LoginScreen
 import com.example.cashtrack.pantallas.OnboardingScreen
+import com.example.cashtrack.pantallas.PantallaChatbot
 import com.example.cashtrack.pantallas.PantallaGastos
 import com.example.cashtrack.pantallas.PantallaIngresos
 import com.example.cashtrack.pantallas.PantallaPrincipal
@@ -18,7 +19,7 @@ import com.example.cashtrack.pantallas.PantallaConfig
 import com.example.cashtrack.pantallas.PantallaPremium // <-- Asegúrate de importar la pantalla Premium
 
 enum class Destino {
-    LOGIN, REGISTRO, ONBOARDING, PRINCIPAL, AÑADIR_GASTO, AÑADIR_INGRESO, PERFIL, CONFIGURACION, PREMIUM // <-- ADAPTADO
+    LOGIN, REGISTRO, ONBOARDING, PRINCIPAL, AÑADIR_GASTO, AÑADIR_INGRESO, PERFIL, CONFIGURACION, PREMIUM, CHATBOT
 }
 
 class MainActivity : ComponentActivity() {
@@ -46,6 +47,9 @@ fun CashTrackApp() {
                     onRegisterNavigate = { pantallaActual = Destino.REGISTRO }
                 )
             }
+            Destino.CHATBOT -> {
+                PantallaChatbot(onBack = { pantallaActual = Destino.PRINCIPAL })
+            }
             Destino.REGISTRO -> {
                 RegisterScreen(onBackToLogin = { pantallaActual = Destino.LOGIN })
             }
@@ -63,7 +67,8 @@ fun CashTrackApp() {
                     onNavigateToAnadirIngreso = { pantallaActual = Destino.AÑADIR_INGRESO },
                     onNavigateToPerfil = { pantallaActual = Destino.PERFIL },
                     onNavigateToConfig = { pantallaActual = Destino.CONFIGURACION },
-                    onNavigateToPremium = { pantallaActual = Destino.PREMIUM } // <-- ADAPTADO
+                    onNavigateToPremium = { pantallaActual = Destino.PREMIUM },
+                    onNavigateToChatbot = { pantallaActual = Destino.CHATBOT } // <-- NAVEGA A LA IA AQUÍ
                 )
             }
             Destino.AÑADIR_GASTO -> {
@@ -82,7 +87,10 @@ fun CashTrackApp() {
             }
             Destino.CONFIGURACION -> {
                 PantallaConfig(
-                    onNavigateToHome = { pantallaActual = Destino.PRINCIPAL }
+                    onNavigateToHome = { pantallaActual = Destino.PRINCIPAL },
+                    onNavigateToPerfil = { pantallaActual = Destino.PERFIL },
+                    onNavigateToPremium = { pantallaActual = Destino.PREMIUM },
+                    onNavigateToAnadirGasto = { pantallaActual = Destino.AÑADIR_GASTO }
                 )
             }
             Destino.PREMIUM -> { // <-- ADAPTADO

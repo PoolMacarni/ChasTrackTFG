@@ -1,5 +1,7 @@
 package com.example.cashtrack.pantallas
 
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,10 +20,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.cashtrack.PremiumRequest
+import com.example.cashtrack.RetrofitClient
+import kotlinx.coroutines.launch
 
 
 
@@ -32,8 +38,17 @@ fun PantallaPremium(
     onNavigateToConfig: () -> Unit,
     onNavigateToAnadirGasto: () -> Unit
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    val sharedPref = remember { context.getSharedPreferences("CashTrackPrefs", Context.MODE_PRIVATE) }
+    val userId = sharedPref.getString("user_id", "") ?: ""
+
     // Estado para saber qué plan está seleccionado (0 = Mensual, 1 = Anual)
     var selectedPlan by remember { mutableStateOf(1) }
+
+    // Estado para la petición de red
+    var isUpgrading by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = BrandBackground,
@@ -167,15 +182,47 @@ fun PantallaPremium(
 
             // --- BOTÓN CONTRATAR ---
             Button(
-                onClick = { /* Lógica de pago */ },
+                onClick = {
+                    if (userId.isEmpty()) {
+                        Toast.makeText(context, "Error: Usuario no identificado", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+
+                    isUpgrading = true
+                    scope.launch {
+                        try {
+                            val request = PremiumRequest(
+                                user_id = userId,
+                                premium_status = true // <--- Cambia el estado a true
+                            )
+                            val response = RetrofitClient.apiService.updatePremiumStatus(request)
+
+                            if (response.isSuccessful) {
+                                Toast.makeText(context, "¡Felicidades! Ya eres Premium 🎉", Toast.LENGTH_LONG).show()
+                                // Opcional: onNavigateToHome() para volver al dashboard tras la compra
+                            } else {
+                                Toast.makeText(context, "Error al procesar el pago", Toast.LENGTH_SHORT).show()
+                            }
+                        } catch (e: Exception) {
+                            Toast.makeText(context, "Error de conexión", Toast.LENGTH_SHORT).show()
+                        } finally {
+                            isUpgrading = false
+                        }
+                    }
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp)
                     .shadow(8.dp, RoundedCornerShape(12.dp)),
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = BrandPrimaryText)
+                colors = ButtonDefaults.buttonColors(containerColor = BrandPrimaryText),
+                enabled = !isUpgrading
             ) {
-                Text("Contratar Premium", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                if (isUpgrading) {
+                    CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                } else {
+                    Text("Contratar Premium", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                }
             }
 
             TextButton(onClick = { /* Restaurar compras */ }, modifier = Modifier.padding(top = 8.dp)) {

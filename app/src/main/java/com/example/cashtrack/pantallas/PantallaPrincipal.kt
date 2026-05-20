@@ -46,7 +46,8 @@ fun PantallaPrincipal(
     onNavigateToAnadirIngreso: () -> Unit,
     onNavigateToPerfil: () -> Unit,
     onNavigateToConfig: () -> Unit,
-    onNavigateToPremium: () -> Unit // <-- ADAPTADO
+    onNavigateToPremium: () -> Unit,
+    onNavigateToChatbot: () -> Unit // <-- AÑADIDO: Parámetro para navegar a la IA
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -97,7 +98,7 @@ fun PantallaPrincipal(
             BottomNavigationBar(
                 onProfileClick = onNavigateToPerfil,
                 onConfigClick = onNavigateToConfig,
-                onPremiumClick = onNavigateToPremium, // <-- ADAPTADO
+                onPremiumClick = onNavigateToPremium,
                 onAddClick = {
                     if (selectedTab == 0) onNavigateToAnadirGasto() else onNavigateToAnadirIngreso()
                 }
@@ -124,8 +125,10 @@ fun PantallaPrincipal(
                     Spacer(modifier = Modifier.width(12.dp))
                     Text("CashTrack", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = BrandPrimaryText)
                 }
-                IconButton(onClick = { }) {
-                    Icon(Icons.Default.Notifications, contentDescription = "Notificaciones", tint = BrandSecondaryText)
+
+                // --- AÑADIDO: BOTÓN DEL CHATBOT DE GEMINI ---
+                IconButton(onClick = onNavigateToChatbot) {
+                    Icon(Icons.Default.AutoAwesome, contentDescription = "Asistente AI", tint = BrandPrimaryText)
                 }
             }
 
@@ -326,14 +329,14 @@ fun TabItem(text: String, isSelected: Boolean, modifier: Modifier, onClick: () -
 fun BottomNavigationBar(
     onProfileClick: () -> Unit,
     onConfigClick: () -> Unit,
-    onPremiumClick: () -> Unit, // <-- ADAPTADO
+    onPremiumClick: () -> Unit,
     onAddClick: () -> Unit
 ) {
     Box(modifier = Modifier.fillMaxWidth().height(90.dp), contentAlignment = Alignment.BottomCenter) {
         Surface(modifier = Modifier.fillMaxWidth().height(70.dp).shadow(20.dp, RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)), color = BrandSurface, shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)) {
             Row(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 BottomNavItem(Icons.Default.Home, "Home", true) { }
-                BottomNavItem(Icons.Default.Star, "Premium", false, onClick = onPremiumClick) // <-- ADAPTADO
+                BottomNavItem(Icons.Default.Star, "Premium", false, onClick = onPremiumClick)
                 Spacer(Modifier.width(60.dp))
                 BottomNavItem(Icons.Default.Person, "Profile", false, onClick = onProfileClick)
                 BottomNavItem(Icons.Default.Settings, "Settings", false, onClick = onConfigClick)

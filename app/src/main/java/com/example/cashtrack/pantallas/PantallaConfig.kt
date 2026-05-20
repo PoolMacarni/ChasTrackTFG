@@ -31,12 +31,16 @@ import com.example.cashtrack.RetrofitClient
 import com.example.cashtrack.SettingsOnboardingRequest
 import kotlinx.coroutines.launch
 
+// --- PALETA DE COLORES GLOBAL CONFIGURADA ---
 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PantallaConfig(
-    onNavigateToHome: () -> Unit
+    onNavigateToHome: () -> Unit,
+    onNavigateToPerfil: () -> Unit,
+    onNavigateToPremium: () -> Unit,
+    onNavigateToAnadirGasto: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -76,15 +80,15 @@ fun PantallaConfig(
                         moneda = settings.moneda
                         balanceInicial = settings.balance_inicial.toString()
                         limiteGasto = settings.limite_gasto_mensual.toString()
-                        // Resguardamos campos del onboarding
                         objetivoAhorro = settings.objetivo_ahorro
                         fechaObjetivo = settings.fecha_objetivo
                         gastosFijos = settings.gastos_mensuales_fijos
                         ingresosFijos = settings.ingresos_mensuales_fijos
+
+                        // AHORA EL EMAIL VIENE REALMENTE DE LA BASE DE DATOS
+                        email = settings.email
                     }
                 }
-                // El email lo recuperamos del SharedPreferences del Login
-                email = sharedPref.getString("email", "usuario@cashtrack.com") ?: "usuario@cashtrack.com"
             } catch (e: Exception) {
                 Toast.makeText(context, "Error al sincronizar ajustes", Toast.LENGTH_SHORT).show()
             } finally {
@@ -95,12 +99,18 @@ fun PantallaConfig(
 
     Scaffold(
         containerColor = BrandBackground,
-        bottomBar = { ConfigBottomNavigationBar(onHomeClick = onNavigateToHome) }
+        bottomBar = {
+            ConfigBottomNavigationBar(
+                onHomeClick = onNavigateToHome,
+                onProfileClick = onNavigateToPerfil,
+                onPremiumClick = onNavigateToPremium,
+                onAddClick = onNavigateToAnadirGasto
+            )
+        }
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
                 .padding(horizontal = 24.dp)
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -127,7 +137,7 @@ fun PantallaConfig(
                     Spacer(modifier = Modifier.width(16.dp))
                     Text("Ajustes", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = BrandPrimaryText)
                 }
-                Box(modifier = Modifier.size(36.dp).clip(CircleShape).background(BrandBorder), contentAlignment = Alignment.Center) {
+                Box(modifier = Modifier.size(36.dp).clip(CircleShape).background(BrandBorder).clickable { onNavigateToPerfil() }, contentAlignment = Alignment.Center) {
                     Icon(Icons.Default.Person, contentDescription = null, tint = BrandSecondaryText)
                 }
             }
@@ -159,9 +169,7 @@ fun PantallaConfig(
             ) {
                 Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
 
-                    // Fila: Moneda & Balance Inicial (Estilo Bento Grid)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        // Dropdown Moneda
                         Column(modifier = Modifier.weight(1f)) {
                             Text("MONEDA", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = BrandSecondaryText)
                             Box(modifier = Modifier.fillMaxWidth().clickable { expandedMoneda = true }.padding(vertical = 8.dp)) {
@@ -177,7 +185,6 @@ fun PantallaConfig(
                             }
                         }
 
-                        // Input Balance Inicial
                         Column(modifier = Modifier.weight(1f)) {
                             Text("BALANCE INICIAL", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = BrandSecondaryText)
                             BasicTextField(
@@ -192,7 +199,6 @@ fun PantallaConfig(
 
                     HorizontalDivider(color = BrandBorder)
 
-                    // Campo Límite Gasto Mensual
                     Column {
                         Text("LÍMITE DE GASTO MENSUAL", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = BrandSecondaryText)
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
@@ -209,7 +215,7 @@ fun PantallaConfig(
 
                     HorizontalDivider(color = BrandBorder)
 
-                    // Campos de Email y Contraseña Empotrados
+                    // EMAIL (Precargado desde la tabla users)
                     Column {
                         Text("EMAIL / USUARIO", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = BrandSecondaryText)
                         BasicTextField(
@@ -222,6 +228,7 @@ fun PantallaConfig(
 
                     HorizontalDivider(color = BrandBorder)
 
+                    // CONTRASEÑA (Protegida, vacía por defecto)
                     Column {
                         Text("CONTRASEÑA", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = BrandSecondaryText)
                         BasicTextField(
@@ -350,26 +357,29 @@ fun PantallaConfig(
                 }
             }
 
-            Spacer(modifier = Modifier.height(100.dp))
+            Spacer(modifier = Modifier.height(innerPadding.calculateBottomPadding() + 40.dp))
         }
     }
 }
 
-// --- SUBCOMPONENTES AUXILIARES ---
-
 @Composable
-fun ConfigBottomNavigationBar(onHomeClick: () -> Unit) {
+fun ConfigBottomNavigationBar(
+    onHomeClick: () -> Unit,
+    onProfileClick: () -> Unit,
+    onPremiumClick: () -> Unit,
+    onAddClick: () -> Unit
+) {
     Box(modifier = Modifier.fillMaxWidth().height(90.dp), contentAlignment = Alignment.BottomCenter) {
         Surface(modifier = Modifier.fillMaxWidth().height(70.dp).shadow(20.dp, RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)), color = BrandSurface, shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)) {
             Row(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 ConfigBottomNavItem(Icons.Default.Home, "Home", false, onClick = onHomeClick)
-                ConfigBottomNavItem(Icons.Default.Star, "Premium", false)
+                ConfigBottomNavItem(Icons.Default.Star, "Premium", false, onClick = onPremiumClick)
                 Spacer(Modifier.width(60.dp))
-                ConfigBottomNavItem(Icons.Default.Person, "Profile", false)
+                ConfigBottomNavItem(Icons.Default.Person, "Profile", false, onClick = onProfileClick)
                 ConfigBottomNavItem(Icons.Default.Settings, "Settings", true) // Ajustes Activo
             }
         }
-        Box(modifier = Modifier.offset(y = (-30).dp).size(60.dp).shadow(12.dp, CircleShape).clip(CircleShape).background(BrandPrimaryContainer), contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.offset(y = (-30).dp).size(60.dp).shadow(12.dp, CircleShape).clip(CircleShape).background(BrandPrimaryContainer).clickable { onAddClick() }, contentAlignment = Alignment.Center) {
             Icon(Icons.Default.Add, null, tint = Color.White, modifier = Modifier.size(32.dp))
         }
     }

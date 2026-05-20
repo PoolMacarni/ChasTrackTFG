@@ -89,11 +89,17 @@ data class SettingsResponse(
     val id: String,
     val id_usuario: String,
     val moneda: String,
+    val balance_inicial: Double,
     val limite_gasto_mensual: Double,
     val objetivo_ahorro: Double,
     val fecha_objetivo: String?,
     val premium: Boolean,
     val gastos_mensuales_fijos: Double,
     val ingresos_mensuales_fijos: Double,
-    val balance_inicial: Double
+    val email: String
+)
+
+data class PremiumRequest(
+    val user_id: String,
+    val premium_status: Boolean
 )

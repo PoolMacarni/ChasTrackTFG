@@ -41,11 +41,14 @@ interface ApiService {
 
     @GET("/settings/{user_id}")
     suspend fun getSettings(@Path("user_id") userId: String): Response<SettingsResponse>
+
+    @POST("/settings/premium")
+    suspend fun updatePremiumStatus(@Body request: PremiumRequest): Response<Map<String, String>>
 }
 
 
 object RetrofitClient {
-    private const val BASE_URL = "http://192.168.1.25:8000/" // LA URL JUSTA
+    private const val BASE_URL = "http://192.168.1.25:8000/"
 
     val apiService: ApiService by lazy {
         Retrofit.Builder()
