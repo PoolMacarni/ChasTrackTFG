@@ -132,7 +132,7 @@ Formato de respuesta:
 
         val json        = JSONObject(jsonText)
         val cuantia     = json.optDouble("cuantia", 0.0)
-        val descripcion = json.optString("descripcion", "Ticket escaneado")
+        val descripcion = json.optString("descripcion",  "Ticket escaneado")
         val categoryId  = json.optString("category_id", "otros")
 
         // 5 · Crear la transacción en el backend
