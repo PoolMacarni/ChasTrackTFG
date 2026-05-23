@@ -21,28 +21,30 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.cashtrack.ApiKeys
 import com.google.ai.client.generativeai.GenerativeModel
 import com.google.ai.client.generativeai.type.content
 import kotlinx.coroutines.launch
 
 // --- PALETA DE COLORES GLOBAL CONFIGURADA ---
 
-
 // Modelo de datos para nuestros mensajes
 data class MensajeChat(val texto: String, val esUsuario: Boolean)
 
 @Composable
 fun PantallaChatbot(onBack: () -> Unit) {
-    // ⚠️ ATENCIÓN: Por seguridad, te recomiendo generar una nueva clave y no subirla a repositorios públicos
-    val apiKey = "AIzaSyBU7NrfpIPoKP31JwAOMwUffdWl6Ga46X4"
+    // ⚠️ ATENCIÓN: Por seguridad, te recomiendo generar una nueva clave
+    val apiKey = ApiKeys.GEMINI_API_KEY
+    val TAG = "GEMINI_DEBUG" // Etiqueta para buscar rápido en Logcat
 
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
 
     // Configuración del modelo Gemini
     val generativeModel = remember {
+        android.util.Log.i(TAG, "Inicializando GenerativeModel con gemini-2.5-flash")
         GenerativeModel(
-            modelName = "gemini-2.5-flash",    //este funciona
+            modelName = "gemini-2.5-flash",
             apiKey = apiKey,
             systemInstruction = content {
                 text("Eres un asistente financiero experto e inteligente integrado en la app 'CashTrack'. Tu tono es amable, profesional, conciso y motivador. Ayudas al usuario a entender sus gastos, ahorrar dinero y tomar mejores decisiones financieras. Tus respuestas deben ser breves, ideales para la pantalla de un móvil.")
@@ -50,8 +52,11 @@ fun PantallaChatbot(onBack: () -> Unit) {
         )
     }
 
-    // Inicializamos el chat (esto guarda el historial automáticamente)
-    val chat = remember { generativeModel.startChat() }
+    // Inicializamos el chat
+    val chat = remember {
+        android.util.Log.i(TAG, "Iniciando sesión de chat (startChat)")
+        generativeModel.startChat()
+    }
 
     // Estados de la UI
     var mensajes by remember {
@@ -60,7 +65,6 @@ fun PantallaChatbot(onBack: () -> Unit) {
     var inputText by remember { mutableStateOf("") }
     var isTyping by remember { mutableStateOf(false) }
 
-    // Función para hacer scroll al último mensaje
     LaunchedEffect(mensajes.size) {
         if (mensajes.isNotEmpty()) {
             listState.animateScrollToItem(mensajes.size - 1)
@@ -90,12 +94,7 @@ fun PantallaChatbot(onBack: () -> Unit) {
             }
         },
         bottomBar = {
-            // Barra de escritura
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = BrandSurface,
-                shadowElevation = 8.dp
-            ) {
+            Surface(modifier = Modifier.fillMaxWidth(), color = BrandSurface, shadowElevation = 8.dp) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -133,20 +132,35 @@ fun PantallaChatbot(onBack: () -> Unit) {
                                 mensajes = mensajes + MensajeChat(mensajeUsuario, true)
                                 isTyping = true
 
+                                android.util.Log.d(TAG, "--------------------------------------------------")
+                                android.util.Log.d(TAG, "🚀 ENVIANDO PETICIÓN: '$mensajeUsuario'")
+                                android.util.Log.d(TAG, "--------------------------------------------------")
+
                                 scope.launch {
                                     try {
                                         val response = chat.sendMessage(mensajeUsuario)
+                                        android.util.Log.d(TAG, "✅ RESPUESTA OK. Recibidos: ${response.text?.length} caracteres.")
+
                                         response.text?.let {
                                             mensajes = mensajes + MensajeChat(it, false)
                                         }
                                     } catch (e: Exception) {
-                                        android.util.Log.e("GEMINI_ERROR", "Error al conectar: ${e.message}")
+                                        // AQUI ESTÁ EL BLINDAJE: Destripamos el error en Logcat
+                                        android.util.Log.e(TAG, "💥 ERROR CRÍTICO AL LLAMAR A GEMINI 💥")
+                                        android.util.Log.e(TAG, "Clase de excepción: ${e.javaClass.simpleName}")
+                                        android.util.Log.e(TAG, "Mensaje exacto: ${e.message}")
+                                        android.util.Log.e(TAG, "Causa subyacente: ${e.cause}")
+                                        e.printStackTrace() // Imprime toda la pila de llamadas rojas
+                                        android.util.Log.e(TAG, "--------------------------------------------------")
 
-                                        // --- CORRECCIÓN DEL MANEJO DE ERRORES AQUÍ ---
-                                        val mensajeError = if (e.message?.contains("503") == true || e.message?.contains("demand") == true) {
-                                            "Uf, mis servidores están un poco saturados ahora mismo 😅. ¿Me das unos segundos y me lo vuelves a preguntar?"
+                                        val mensajeError = if (e.message?.contains("404") == true) {
+                                            "Error 404: El modelo de IA especificado no existe o no tienes acceso. (Revisa el Logcat)"
+                                        } else if (e.message?.contains("429") == true || e.message?.contains("quota") == true) {
+                                            "Error 429: Cuota de peticiones superada en Google AI Studio."
+                                        } else if (e.message?.contains("API key not valid") == true) {
+                                            "Error de Autenticación: La API Key no es válida."
                                         } else {
-                                            "Lo siento, tuve un pequeño problema de conexión. ¿Puedes intentarlo de nuevo?"
+                                            "Error interno: ${e.javaClass.simpleName}. Revisa el Logcat de Android Studio para ver el fallo exacto."
                                         }
                                         mensajes = mensajes + MensajeChat(mensajeError, false)
 
@@ -208,7 +222,7 @@ fun BurbujaMensaje(mensaje: MensajeChat) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = arranjo) {
         Box(
             modifier = Modifier
-                .fillMaxWidth(0.8f) // Que no ocupe toda la pantalla de ancho
+                .fillMaxWidth(0.8f)
                 .wrapContentWidth(if (mensaje.esUsuario) Alignment.End else Alignment.Start)
         ) {
             Box(

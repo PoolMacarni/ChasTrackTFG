@@ -82,6 +82,18 @@ fun CashTrackApp() {
                     onLogOutClick = {
                         userToken = null
                         pantallaActual = Destino.LOGIN
+                    },
+                    onNavigateToHome = {
+                        pantallaActual = Destino.PRINCIPAL
+                    },
+                    onNavigateToConfig = {
+                        pantallaActual = Destino.CONFIGURACION // O como se llame tu destino de ajustes
+                    },
+                    onNavigateToPremium = {
+                        pantallaActual = Destino.PREMIUM
+                    },
+                    onNavigateToAnadir = {
+                        pantallaActual = Destino.PRINCIPAL // O puedes mandarlo a Destino.GASTOS si lo prefieres
                     }
                 )
             }

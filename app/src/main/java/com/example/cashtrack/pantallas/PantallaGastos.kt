@@ -43,6 +43,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import android.Manifest
 import android.content.pm.PackageManager
+import com.example.cashtrack.ApiKeys
 import com.example.cashtrack.Category
 import com.example.cashtrack.RetrofitClient
 import com.example.cashtrack.TransactionRequest
@@ -61,7 +62,7 @@ private val BrandPremium         = Color(0xFFFFB300)
 
 // ─── Clave de API de Gemini ───────────────────────────────────────────────────
 // IMPORTANTE: Mueve esta clave a local.properties o a BuildConfig para producción.
-private const val GEMINI_API_KEY = "AIzaSyBU7NrfpIPoKP31JwAOMwUffdWl6Ga46X4"
+private const val GEMINI_API_KEY = ApiKeys.GEMINI_API_KEY
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**

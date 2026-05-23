@@ -54,7 +54,7 @@ interface ApiService {
 
 
 object RetrofitClient {
-    private const val BASE_URL = "http://192.168.1.25:8000/"
+    private const val BASE_URL = "https://urchin-app-k7k29.ondigitalocean.app/"
 
     val apiService: ApiService by lazy {
         Retrofit.Builder()

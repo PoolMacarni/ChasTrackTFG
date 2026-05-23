@@ -13,3 +13,5 @@
 .externalNativeBuild
 .cxx
 local.properties
+# Ocultar mis claves de la API de Gemini
+**/ApiKeys.kt
